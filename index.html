@@ -48,7 +48,6 @@
     .daygroup:first-child { margin-top: 4px; }
     .item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); }
     .daygroup + .item, .item:first-child { border-top: 0; }
-    .jam { min-width: 54px; font-weight: 600; font-variant-numeric: tabular-nums; }
     .item .txt { flex: 1; white-space: pre-wrap; word-break: break-word; }
     .badge { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted);
              white-space: nowrap; }
@@ -117,9 +116,6 @@
             <select id="kategori"></select>
           </div>
         </div>
-
-        <label for="jam">Jam (opsional)</label>
-        <input type="time" id="jam">
 
         <label for="agenda">Agenda</label>
         <textarea id="agenda" maxlength="500" placeholder="Contoh: Meeting dengan klien X, review laporan bulanan"></textarea>
@@ -201,7 +197,6 @@
     // ====== KONFIGURASI: ISI DUA NILAI INI ======
     var API_URL   = 'https://script.google.com/macros/s/AKfycbw32LwemH6hB7yMMWIzZqD7SKM7IJ7L6ngmCDd5i-y7l23HPbf6EEW2VziJ_IntWXiMag/exec';
     var CLIENT_ID = '846659916560-upqvbqplmkc7libepfhubdolciub1lnb.apps.googleusercontent.com';
-
     // ============================================
 
     var S = {
@@ -270,12 +265,6 @@
     function isLibur(s) {
       var d = new Date(s + 'T00:00:00').getDay() || 7; // 1=Senin ... 7=Minggu
       return S.hariLibur.indexOf(d) !== -1;
-    }
-    function byJam(a, b) {
-      if (!a.jam && !b.jam) return 0;
-      if (!a.jam) return 1;
-      if (!b.jam) return -1;
-      return a.jam.localeCompare(b.jam);
     }
     function notify(text, isErr) {
       var m = $('msg');
@@ -372,7 +361,6 @@
           lastDate = a.tanggal;
         }
         var item = el('div', 'item');
-        item.appendChild(el('div', 'jam', a.jam || '--:--'));
         var txt = el('div', 'txt');
         if (a.kategori) txt.appendChild(el('span', 'chip', a.kategori));
         txt.appendChild(document.createTextNode(a.agenda));
@@ -391,7 +379,6 @@
       S.editingId = a.id;
       $('tgl').value = a.tanggal;
       $('kategori').value = a.kategori || '';
-      $('jam').value = a.jam;
       $('agenda').value = a.agenda;
       $('form-title').textContent = 'Edit agenda';
       $('btn-cancel').classList.remove('hidden');
@@ -402,7 +389,6 @@
     // full=true: kembalikan juga tanggal & kategori ke awal
     function resetForm(full) {
       S.editingId = null;
-      $('jam').value = '';
       $('agenda').value = '';
       $('form-title').textContent = 'Tambah agenda';
       $('btn-cancel').classList.add('hidden');
@@ -427,7 +413,6 @@
         email: S.ownerEmail === S.user.email ? null : S.ownerEmail,
         tanggal: tgl,
         kategori: kat,
-        jam: $('jam').value,
         agenda: teks
       };
       btn.disabled = true;
@@ -492,7 +477,7 @@
       Object.keys(groups)
         .sort(function (x, y) { return groups[x][0].nama.localeCompare(groups[y][0].nama); })
         .forEach(function (email) {
-          var items = groups[email].sort(byJam);
+          var items = groups[email];
           var card = el('div', 'card');
           var head = el('div', 'head');
           head.appendChild(el('h2', null, items[0].nama));
@@ -500,7 +485,6 @@
           card.appendChild(head);
           items.forEach(function (a) {
             var item = el('div', 'item');
-            item.appendChild(el('div', 'jam', a.jam || '--:--'));
             var txt = el('div', 'txt');
             if (a.kategori) txt.appendChild(el('span', 'chip', a.kategori));
             txt.appendChild(document.createTextNode(a.agenda));
