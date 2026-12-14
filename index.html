@@ -175,7 +175,11 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ token: getToken(), action: fn, payload: arg === undefined ? null : arg })
       })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        try { return JSON.parse(t); }
+        catch (e) { throw new Error('Respons server tidak valid. Pastikan deployment Apps Script diatur "Anyone" dan API_URL berakhiran /exec.'); }
+      })
       .then(function (res) {
         if (!res.ok) {
           var err = new Error(res.error || 'Terjadi kesalahan.');
@@ -186,7 +190,7 @@
       })
       .catch(function (e) {
         if (e && (e.code === 'AUTH' || e.code === 'FORBIDDEN')) showLogin(e.message);
-        else if (e instanceof TypeError) e = new Error('Tidak dapat terhubung ke server.');
+        else if (e instanceof TypeError) e = new Error('Tidak dapat terhubung ke server. Periksa API_URL dan pengaturan deployment (Anyone).');
         throw e;
       });
     }
@@ -411,7 +415,7 @@
       return loadMine();
       }).catch(function (e) {
         if (e && (e.code === 'AUTH' || e.code === 'FORBIDDEN')) return; // sudah ditangani showLogin
-        notify(errText(e), true);
+        showLogin('Gagal memuat aplikasi: ' + errText(e));
       });
     }
 
