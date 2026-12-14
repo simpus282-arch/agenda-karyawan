@@ -388,7 +388,7 @@
         }
         var item = el('div', 'item');
         var txt = el('div', 'txt');
-        if (a.kategori) txt.appendChild(el('span', 'chip', a.kategori));
+        if (a.kategori) txt.appendChild(chipKat(a.kategori));
         txt.appendChild(document.createTextNode(a.agenda));
         item.appendChild(txt);
         var edit = el('button', 'btn secondary small', 'Edit');
@@ -467,6 +467,13 @@
     function katColor(k) {
       var i = S.kategori.indexOf(k);
       return i < 0 ? '#9ca3af' : PALET[i % PALET.length];
+    }
+    // Label kategori berwarna (dipakai di tab Input dan Dashboard)
+    function chipKat(k) {
+      var chip = el('span', 'chip', k);
+      chip.style.background = katColor(k);
+      chip.style.color = '#fff';
+      return chip;
     }
     function labelBulan(ym) {
       var p = ym.split('-');
@@ -578,11 +585,7 @@
           items.forEach(function (a) {
             var item = el('div', 'item');
             var txt = el('div', 'txt');
-            if (a.kategori) {
-              var chip = el('span', 'chip', a.kategori);
-              chip.style.background = katColor(a.kategori); chip.style.color = '#fff';
-              txt.appendChild(chip);
-            }
+            if (a.kategori) txt.appendChild(chipKat(a.kategori));
             txt.appendChild(document.createTextNode(a.agenda));
             item.appendChild(txt);
             card.appendChild(item);
