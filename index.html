@@ -458,7 +458,7 @@
       $('form-title').textContent = 'Tambah agenda';
       $('btn-cancel').classList.add('hidden');
       if (full) {
-        $('tgl').value = S.defaultDate;
+        $('tgl').value = S.today;
         $('kategori').value = '';
         onDateChange();
       }
