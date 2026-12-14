@@ -7,6 +7,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
+      color-scheme: light dark; /* ikon kalender/dropdown bawaan browser mengikuti tema */
       --bg: #f5f6f8; --card: #ffffff; --text: #1f2430; --muted: #6b7280;
       --primary: #2563eb; --danger: #dc2626; --border: #e5e7eb; --chip: #eef2ff; --chip-text: #3730a3;
     }
@@ -14,6 +15,7 @@
       :root { --bg: #14161a; --card: #1e2128; --text: #e8eaed; --muted: #9aa0aa; --border: #2e323b;
               --chip: #26304f; --chip-text: #c7d2fe; }
     }
+    input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .9; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
            background: var(--bg); color: var(--text); }
@@ -141,6 +143,10 @@
             <label for="tgl">Tanggal</label>
             <input type="date" id="tgl" onchange="onDateChange()">
             <div class="muted" id="tgl-info" style="margin-top:4px"></div>
+            <div class="row" style="margin-top:6px">
+              <button type="button" class="btn secondary small" onclick="setFormDate(S.today)">Hari ini</button>
+              <button type="button" class="btn secondary small" onclick="setFormDate(S.defaultDate)">Hari kerja berikutnya</button>
+            </div>
           </div>
           <div>
             <label for="kategori">Kegiatan / layanan</label>
@@ -158,8 +164,8 @@
       </div>
 
       <div class="card">
-        <h2 id="mine-title">Agenda yang akan datang</h2>
-        <div class="muted" style="margin-bottom:6px">Hanya agenda mulai besok yang dapat diubah atau dihapus.</div>
+        <h2 id="mine-title">Agenda hari ini dan mendatang</h2>
+        <div class="muted" style="margin-bottom:6px">Agenda hari ini dan mendatang dapat diubah atau dihapus. Agenda yang sudah lewat terkunci.</div>
         <div id="mine"></div>
       </div>
     </section>
@@ -374,6 +380,8 @@
     }
 
     /* ---------- INPUT ---------- */
+    function setFormDate(d) { $('tgl').value = d; onDateChange(); }
+
     function onDateChange() {
       var v = $('tgl').value, info = $('tgl-info');
       info.textContent = '';
@@ -397,10 +405,10 @@
       var box = $('mine');
       box.innerHTML = '';
       $('mine-title').textContent = S.ownerEmail === S.user.email
-        ? 'Agenda saya yang akan datang'
-        : 'Agenda ' + ownerLabel() + ' yang akan datang';
+        ? 'Agenda saya hari ini dan mendatang'
+        : 'Agenda ' + ownerLabel() + ' hari ini dan mendatang';
       if (!S.mine.length) {
-        box.appendChild(el('div', 'empty', 'Belum ada agenda mendatang.'));
+        box.appendChild(el('div', 'empty', 'Belum ada agenda hari ini atau mendatang.'));
         return;
       }
       var lastDate = '';
@@ -773,7 +781,7 @@
 
         // Form: tanggal, kategori, nama karyawan
         $('tgl').min = info.minDate; $('tgl').max = info.maxDate;
-        $('form-hint').textContent = 'Agenda dapat diisi sampai ' + fmtTanggal(info.maxDate) + '.';
+        $('form-hint').textContent = 'Dapat diisi untuk hari ini (kegiatan mendadak) sampai ' + fmtTanggal(info.maxDate) + '.';
         fillGrouped($('kategori'), S.kategori, '— Pilih kegiatan / layanan —');
         fillGrouped($('d-kat'), S.kategori, 'Semua kegiatan / layanan');
 
