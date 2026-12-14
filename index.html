@@ -79,7 +79,7 @@
 
   <main id="app" class="hidden">
     <div class="tabs">
-      <button class="tab active" id="tab-input" onclick="showTab('input')">Agenda Besok (Input)</button>
+      <button class="tab active" id="tab-input" onclick="showTab('input')">Input Agenda</button>
       <button class="tab" id="tab-dash" onclick="showTab('dash')">Dashboard Hari Ini</button>
       <button class="tab hidden" id="tab-rekap" onclick="showTab('rekap')">Rekap</button>
     </div>
@@ -105,7 +105,7 @@
       </div>
 
       <div class="card">
-        <h2>Agenda saya untuk besok</h2>
+        <h2>Agenda saya yang akan datang</h2>
         <div id="mine"></div>
       </div>
     </section>
@@ -285,7 +285,7 @@
       var box = document.getElementById('mine');
       box.innerHTML = '';
       if (!S.mine.length) {
-        box.innerHTML = '<div class="empty">Belum ada agenda untuk besok.</div>';
+        box.innerHTML = '<div class="empty">Belum ada agenda untuk tanggal ini.</div>';
         return;
       }
       S.mine.slice().sort(byJam).forEach(function (a) {
