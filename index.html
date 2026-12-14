@@ -51,8 +51,8 @@
     .item .txt { flex: 1; white-space: pre-wrap; word-break: break-word; }
     .badge { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted);
              white-space: nowrap; }
-    .chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--chip-text);
-            white-space: nowrap; margin-right: 6px; }
+    .chip { font-size: .75rem; padding: 2px 8px; border-radius: 8px; background: var(--chip); color: var(--chip-text);
+            display: inline-block; max-width: 100%; white-space: normal; line-height: 1.35; margin: 0 6px 3px 0; }
     .empty { text-align: center; color: var(--muted); padding: 24px 0; }
     .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: .9rem; display: none; }
     .msg.ok { display: block; background: #dcfce7; color: #166534; }
@@ -143,7 +143,7 @@
             <div class="muted" id="tgl-info" style="margin-top:4px"></div>
           </div>
           <div>
-            <label for="kategori">Kategori kegiatan</label>
+            <label for="kategori">Kegiatan / layanan</label>
             <select id="kategori"></select>
           </div>
         </div>
@@ -205,7 +205,7 @@
             <select id="d-nama" onchange="renderDash()"></select>
           </div>
           <div>
-            <label for="d-kat">Kategori</label>
+            <label for="d-kat">Kegiatan / layanan</label>
             <select id="d-kat" onchange="renderDash()"></select>
           </div>
         </div>
@@ -227,7 +227,7 @@
 
     var S = {
       user: null, isAdmin: false, today: '', defaultDate: '', minDate: '', maxDate: '',
-      hariLibur: [], kategori: [], karyawan: [],
+      hariLibur: [], kategori: [], katGroup: {}, groups: [], karyawan: [],
       ownerEmail: '', editingId: null, mine: [],
       monthData: [], view: 'harian', month: '', selDate: '', selEmail: ''
     };
@@ -312,6 +312,29 @@
         var o2 = document.createElement('option');
         o2.value = opt.value; o2.textContent = opt.label;
         sel.appendChild(o2);
+      });
+    }
+
+    // Dropdown dengan kelompok (optgroup): items = [{nama, kelompok}]
+    function fillGrouped(sel, items, placeholder) {
+      sel.innerHTML = '';
+      var o = document.createElement('option');
+      o.value = ''; o.textContent = placeholder;
+      sel.appendChild(o);
+      var order = [], map = {};
+      items.forEach(function (k) {
+        if (!map[k.kelompok]) { map[k.kelompok] = []; order.push(k.kelompok); }
+        map[k.kelompok].push(k.nama);
+      });
+      order.forEach(function (g) {
+        var og = document.createElement('optgroup');
+        og.label = g;
+        map[g].forEach(function (n) {
+          var op = document.createElement('option');
+          op.value = n; op.textContent = n;
+          og.appendChild(op);
+        });
+        sel.appendChild(og);
       });
     }
 
@@ -404,7 +427,15 @@
     function startEdit(a) {
       S.editingId = a.id;
       $('tgl').value = a.tanggal;
-      $('kategori').value = a.kategori || '';
+      var ks = $('kategori');
+      Array.prototype.slice.call(ks.querySelectorAll('option[data-lama]')).forEach(function (o) { o.remove(); });
+      if (a.kategori && !S.katGroup[a.kategori]) {
+        var lama = document.createElement('option');
+        lama.value = a.kategori; lama.textContent = a.kategori + ' (lama)';
+        lama.setAttribute('data-lama', '1');
+        ks.appendChild(lama);
+      }
+      ks.value = a.kategori || '';
       $('agenda').value = a.agenda;
       $('form-title').textContent = 'Edit agenda';
       $('btn-cancel').classList.remove('hidden');
@@ -430,7 +461,7 @@
       var tgl = $('tgl').value, kat = $('kategori').value, teks = $('agenda').value.trim();
       if (!tgl) return notify('Pilih tanggal agenda.', true);
       if (tgl < S.minDate || tgl > S.maxDate) return notify('Tanggal harus antara ' + fmtTanggal(S.minDate) + ' dan ' + fmtTanggal(S.maxDate) + '.', true);
-      if (!kat) return notify('Pilih kategori kegiatan.', true);
+      if (!kat) return notify('Pilih kegiatan / layanan.', true);
       if (!teks) return notify('Isi agenda tidak boleh kosong.', true);
 
       var payload = {
@@ -461,11 +492,12 @@
     }
 
     /* ---------- DASHBOARD ---------- */
-    var PALET = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#64748b'];
+    var PALET = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5', '#64748b'];
     var HARI3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
+    // Warna mengikuti KELOMPOK kegiatan; kegiatan lama yang sudah tidak ada di daftar berwarna abu-abu
     function katColor(k) {
-      var i = S.kategori.indexOf(k);
+      var i = S.groups.indexOf(S.katGroup[k]);
       return i < 0 ? '#9ca3af' : PALET[i % PALET.length];
     }
     // Label kategori berwarna (dipakai di tab Input dan Dashboard)
@@ -490,11 +522,11 @@
     function renderLegend() {
       var box = $('legend');
       box.innerHTML = '';
-      S.kategori.forEach(function (k) {
-        var s = el('span', 'k');
-        var dot = el('span', 'dot'); dot.style.background = katColor(k);
-        s.appendChild(dot); s.appendChild(document.createTextNode(k));
-        box.appendChild(s);
+      S.groups.forEach(function (g, i) {
+        var sp = el('span', 'k');
+        var dot = el('span', 'dot'); dot.style.background = PALET[i % PALET.length];
+        sp.appendChild(dot); sp.appendChild(document.createTextNode(g));
+        box.appendChild(sp);
       });
     }
 
@@ -726,6 +758,11 @@
         S.today = info.today; S.defaultDate = info.defaultDate;
         S.minDate = info.minDate; S.maxDate = info.maxDate;
         S.hariLibur = info.hariLibur || []; S.kategori = info.kategori || [];
+        S.katGroup = {}; S.groups = [];
+        S.kategori.forEach(function (k) {
+          S.katGroup[k.nama] = k.kelompok;
+          if (S.groups.indexOf(k.kelompok) === -1) S.groups.push(k.kelompok);
+        });
         S.karyawan = info.karyawan || [];
         S.ownerEmail = info.user.email;
 
@@ -737,9 +774,8 @@
         // Form: tanggal, kategori, nama karyawan
         $('tgl').min = info.minDate; $('tgl').max = info.maxDate;
         $('form-hint').textContent = 'Agenda dapat diisi sampai ' + fmtTanggal(info.maxDate) + '.';
-        var katOpts = S.kategori.map(function (k) { return { value: k, label: k }; });
-        fillSelect($('kategori'), katOpts, '— Pilih kategori —');
-        fillSelect($('d-kat'), katOpts, 'Semua kategori');
+        fillGrouped($('kategori'), S.kategori, '— Pilih kegiatan / layanan —');
+        fillGrouped($('d-kat'), S.kategori, 'Semua kegiatan / layanan');
 
         $('f-nama').value = info.user.nama + ' (' + info.user.divisi + ')';
         if (info.isAdmin) {
