@@ -63,6 +63,38 @@
     .login-box h2 { margin: 0 0 6px; }
     #gbtn { display: flex; justify-content: center; margin-top: 18px; min-height: 44px; }
     .head-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-top: 12px; }
+    .seg button { flex: 1; padding: 8px; border: 0; background: var(--card); color: var(--text); cursor: pointer; font: inherit; }
+    .seg button + button { border-left: 1px solid var(--border); }
+    .seg button.active { background: var(--primary); color: #fff; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-h { text-align: center; font-size: .75rem; color: var(--muted); padding: 4px 0; }
+    .cal-c { min-height: 66px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; cursor: pointer;
+             background: var(--bg); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .cal-c.blank { border: 0; background: transparent; cursor: default; }
+    .cal-c.off .cal-d { color: var(--danger); }
+    .cal-c.today { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+    .cal-c.sel { background: var(--chip); }
+    .cal-d { font-size: .8rem; font-weight: 600; }
+    .cal-n { font-size: .7rem; color: var(--muted); }
+    .dots { display: flex; gap: 3px; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .mx-wrap { overflow-x: auto; }
+    table.mx { border-collapse: collapse; font-size: .8rem; }
+    .mx th, .mx td { border: 1px solid var(--border); padding: 2px; text-align: center; min-width: 32px; height: 32px; }
+    .mx th { background: var(--bg); font-weight: 600; }
+    .mx .wd { font-size: .62rem; font-weight: 400; color: var(--muted); }
+    .mx .nm { position: sticky; left: 0; z-index: 1; text-align: left; padding: 4px 8px; min-width: 130px;
+              white-space: nowrap; background: var(--card); }
+    .mx th.nm { background: var(--bg); }
+    .mx .off { background: var(--bg); }
+    .mx .today { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .mx td.has { cursor: pointer; }
+    .mx td.sel { background: var(--chip); }
+    .pill { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6px; color: #fff; font-weight: 600; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: .78rem; color: var(--muted); }
+    .legend .k { display: inline-flex; align-items: center; gap: 5px; }
+    @media (max-width: 560px) { .cal-c { min-height: 54px; padding: 3px 4px; } .cal-n { display: none; } }
   </style>
 </head>
 <body>
@@ -142,30 +174,45 @@
           </div>
           <button class="btn secondary small" onclick="loadDash()">Muat ulang</button>
         </div>
-        <div class="grid2">
-          <div>
-            <label for="d-tgl">Tanggal</label>
-            <input type="date" id="d-tgl" onchange="loadDash()">
+
+        <div class="seg">
+          <button id="v-harian" class="active" onclick="setView('harian')">Harian</button>
+          <button id="v-kalender" onclick="setView('kalender')">Kalender</button>
+          <button id="v-matriks" onclick="setView('matriks')">Matriks</button>
+        </div>
+
+        <div id="ctl-harian">
+          <label for="d-tgl">Tanggal</label>
+          <input type="date" id="d-tgl" onchange="onDashDate()">
+          <div class="row">
+            <button class="btn secondary small" onclick="setDashDate(S.today)">Hari ini</button>
+            <button class="btn secondary small" onclick="setDashDate(S.defaultDate)">Hari kerja berikutnya</button>
           </div>
+        </div>
+
+        <div id="ctl-bulan" class="hidden">
+          <div class="row" style="align-items:center">
+            <button class="btn secondary small" onclick="gantiBulan(-1)" aria-label="Bulan sebelumnya">&lsaquo;</button>
+            <strong id="m-label" style="flex:1;text-align:center"></strong>
+            <button class="btn secondary small" onclick="gantiBulan(1)" aria-label="Bulan berikutnya">&rsaquo;</button>
+            <button class="btn secondary small" onclick="bulanIni()">Bulan ini</button>
+          </div>
+        </div>
+
+        <div class="grid2">
           <div>
             <label for="d-nama">Nama karyawan</label>
             <select id="d-nama" onchange="renderDash()"></select>
           </div>
-        </div>
-        <div class="grid2">
           <div>
             <label for="d-kat">Kategori</label>
             <select id="d-kat" onchange="renderDash()"></select>
           </div>
-          <div>
-            <label for="q">Cari</label>
-            <input type="search" id="q" oninput="renderDash()" placeholder="Nama, divisi, atau isi agenda">
-          </div>
         </div>
-        <div class="row">
-          <button class="btn secondary small" onclick="setDashDate(S.today)">Hari ini</button>
-          <button class="btn secondary small" onclick="setDashDate(S.defaultDate)">Hari kerja berikutnya</button>
-        </div>
+        <label for="q">Cari</label>
+        <input type="search" id="q" oninput="renderDash()" placeholder="Nama, divisi, atau isi agenda">
+
+        <div id="legend" class="legend hidden"></div>
       </div>
       <div id="dash"></div>
     </section>
@@ -181,7 +228,8 @@
     var S = {
       user: null, isAdmin: false, today: '', defaultDate: '', minDate: '', maxDate: '',
       hariLibur: [], kategori: [], karyawan: [],
-      ownerEmail: '', editingId: null, dash: [], mine: []
+      ownerEmail: '', editingId: null, mine: [],
+      monthData: [], view: 'harian', month: '', selDate: '', selEmail: ''
     };
     var TOKEN_KEY = 'agenda_id_token';
     var googleReady = false;
@@ -307,7 +355,7 @@
       var v = $('tgl').value, info = $('tgl-info');
       info.textContent = '';
       if (!v) return;
-      info.textContent = fmtTanggal(v) + (isLibur(v) ? ' (hari libur)' : '');
+      info.textContent = fmtTanggal(v);
     }
 
     function onOwnerChange() {
@@ -382,7 +430,6 @@
       var tgl = $('tgl').value, kat = $('kategori').value, teks = $('agenda').value.trim();
       if (!tgl) return notify('Pilih tanggal agenda.', true);
       if (tgl < S.minDate || tgl > S.maxDate) return notify('Tanggal harus antara ' + fmtTanggal(S.minDate) + ' dan ' + fmtTanggal(S.maxDate) + '.', true);
-      if (isLibur(tgl)) return notify('Tanggal tersebut hari libur. Pilih hari kerja.', true);
       if (!kat) return notify('Pilih kategori kegiatan.', true);
       if (!teks) return notify('Isi agenda tidak boleh kosong.', true);
 
@@ -414,42 +461,109 @@
     }
 
     /* ---------- DASHBOARD ---------- */
-    function setDashDate(d) { $('d-tgl').value = d; loadDash(); }
+    var PALET = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#64748b'];
+    var HARI3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
-    function loadDash() {
-      var box = $('dash');
-      var tgl = $('d-tgl').value || S.today;
-      $('d-tgl').value = tgl;
-      $('dash-label').textContent = fmtTanggal(tgl);
-      box.innerHTML = '<div class="empty">Memuat...</div>';
-      return run('getAgendaByTanggal', tgl)
-        .then(function (r) { S.dash = r; refreshNamaFilter(); renderDash(); })
+    function katColor(k) {
+      var i = S.kategori.indexOf(k);
+      return i < 0 ? '#9ca3af' : PALET[i % PALET.length];
+    }
+    function labelBulan(ym) {
+      var p = ym.split('-');
+      return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    }
+    function addMonth(ym, n) {
+      var p = ym.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1);
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+    }
+    function dayStr(ym, d) { return ym + '-' + ('0' + d).slice(-2); }
+    function daysIn(ym) { var p = ym.split('-'); return new Date(+p[0], +p[1], 0).getDate(); }
+    function harianDate() { return $('d-tgl').value || S.today; }
+
+    function renderLegend() {
+      var box = $('legend');
+      box.innerHTML = '';
+      S.kategori.forEach(function (k) {
+        var s = el('span', 'k');
+        var dot = el('span', 'dot'); dot.style.background = katColor(k);
+        s.appendChild(dot); s.appendChild(document.createTextNode(k));
+        box.appendChild(s);
+      });
+    }
+
+    function setView(v) {
+      S.view = v;
+      ['harian', 'kalender', 'matriks'].forEach(function (x) { $('v-' + x).classList.toggle('active', x === v); });
+      $('ctl-harian').classList.toggle('hidden', v !== 'harian');
+      $('ctl-bulan').classList.toggle('hidden', v === 'harian');
+      $('legend').classList.toggle('hidden', v === 'harian');
+      if (v === 'harian' && harianDate().slice(0, 7) !== S.month) {
+        $('d-tgl').value = S.today.slice(0, 7) === S.month ? S.today : dayStr(S.month, 1);
+      }
+      renderDash();
+    }
+
+    function onDashDate() {
+      var v = $('d-tgl').value;
+      if (!v) return;
+      if (v.slice(0, 7) !== S.month) { S.month = v.slice(0, 7); loadMonth(); } else renderDash();
+    }
+    function setDashDate(d) { $('d-tgl').value = d; onDashDate(); }
+    function gantiBulan(n) { S.month = addMonth(S.month, n); S.selDate = ''; S.selEmail = ''; loadMonth(); }
+    function bulanIni() { S.month = S.today.slice(0, 7); S.selDate = ''; S.selEmail = ''; loadMonth(); }
+
+    function loadDash() { return loadMonth(); }
+
+    function loadMonth() {
+      var box = $('dash'), ym = S.month;
+      box.innerHTML = '';
+      box.appendChild(el('div', 'empty', 'Memuat...'));
+      return run('getAgendaBulan', ym)
+        .then(function (r) {
+          if (ym !== S.month) return; // pengguna sudah pindah bulan
+          S.monthData = r; refreshNamaFilter(); renderDash();
+        })
         .catch(function (e) { box.innerHTML = ''; notify(errText(e), true); });
     }
 
     function refreshNamaFilter() {
       var sel = $('d-nama'), prev = sel.value;
       var seen = {}, names = [];
-      S.dash.forEach(function (a) { if (!seen[a.email]) { seen[a.email] = 1; names.push({ value: a.email, label: a.nama }); } });
+      S.monthData.forEach(function (a) { if (!seen[a.email]) { seen[a.email] = 1; names.push({ value: a.email, label: a.nama }); } });
       names.sort(function (x, y) { return x.label.localeCompare(y.label); });
       fillSelect(sel, names, 'Semua karyawan');
       if (seen[prev]) sel.value = prev;
     }
 
-    function renderDash() {
-      var box = $('dash');
+    function filtered() {
       var q = $('q').value.trim().toLowerCase();
       var fn = $('d-nama').value, fk = $('d-kat').value;
-      var list = S.dash.filter(function (a) {
+      return S.monthData.filter(function (a) {
         if (fn && a.email !== fn) return false;
         if (fk && a.kategori !== fk) return false;
         return !q || (a.nama + ' ' + a.divisi + ' ' + a.agenda + ' ' + a.kategori).toLowerCase().indexOf(q) !== -1;
       });
+    }
+
+    function renderDash() {
+      var box = $('dash');
       box.innerHTML = '';
-      if (!list.length) {
-        box.appendChild(el('div', 'card empty', 'Tidak ada agenda untuk ditampilkan.'));
+      var list = filtered();
+      if (S.view === 'harian') {
+        var d = harianDate();
+        $('dash-label').textContent = fmtTanggal(d);
+        renderGrouped(box, list.filter(function (a) { return a.tanggal === d; }), 'Tidak ada agenda untuk ditampilkan.');
         return;
       }
+      $('m-label').textContent = labelBulan(S.month);
+      $('dash-label').textContent = labelBulan(S.month);
+      if (S.view === 'kalender') renderKalender(box, list); else renderMatriks(box, list);
+      renderDetail(box, list);
+    }
+
+    // Daftar agenda dikelompokkan per karyawan
+    function renderGrouped(box, list, emptyText) {
+      if (!list.length) { box.appendChild(el('div', 'card empty', emptyText)); return; }
       var groups = {};
       list.forEach(function (a) { (groups[a.email] = groups[a.email] || []).push(a); });
       Object.keys(groups)
@@ -464,13 +578,142 @@
           items.forEach(function (a) {
             var item = el('div', 'item');
             var txt = el('div', 'txt');
-            if (a.kategori) txt.appendChild(el('span', 'chip', a.kategori));
+            if (a.kategori) {
+              var chip = el('span', 'chip', a.kategori);
+              chip.style.background = katColor(a.kategori); chip.style.color = '#fff';
+              txt.appendChild(chip);
+            }
             txt.appendChild(document.createTextNode(a.agenda));
             item.appendChild(txt);
             card.appendChild(item);
           });
           box.appendChild(card);
         });
+    }
+
+    function pilih(ds, email) {
+      S.selDate = ds; S.selEmail = email || '';
+      renderDash();
+      var dt = $('d-detail');
+      if (dt && dt.scrollIntoView) dt.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderKalender(box, list) {
+      var byDate = {};
+      list.forEach(function (a) { (byDate[a.tanggal] = byDate[a.tanggal] || []).push(a); });
+      var card = el('div', 'card');
+      var grid = el('div', 'cal');
+      ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].forEach(function (n) { grid.appendChild(el('div', 'cal-h', n)); });
+      var p = S.month.split('-');
+      var first = (new Date(+p[0], +p[1] - 1, 1).getDay() + 6) % 7; // Senin = 0
+      for (var i = 0; i < first; i++) grid.appendChild(el('div', 'cal-c blank'));
+      for (let d = 1; d <= daysIn(S.month); d++) {
+        const ds = dayStr(S.month, d);
+        const items = byDate[ds] || [];
+        const cell = el('div', 'cal-c' + (isLibur(ds) ? ' off' : '') + (ds === S.today ? ' today' : '') + (ds === S.selDate ? ' sel' : ''));
+        cell.appendChild(el('div', 'cal-d', String(d)));
+        if (items.length) {
+          cell.appendChild(el('div', 'cal-n', items.length + ' agenda'));
+          const dots = el('div', 'dots');
+          const seen = {};
+          items.forEach(function (a) {
+            const k = a.kategori || '';
+            if (seen[k] || Object.keys(seen).length >= 5) return;
+            seen[k] = 1;
+            const dot = el('span', 'dot');
+            dot.style.background = katColor(k);
+            dots.appendChild(dot);
+          });
+          cell.appendChild(dots);
+        }
+        cell.onclick = function () { pilih(ds, ''); };
+        grid.appendChild(cell);
+      }
+      card.appendChild(grid);
+      box.appendChild(card);
+    }
+
+    // Matriks: baris = karyawan, kolom = tanggal; isi sel = jumlah agenda (warna = kategori pertama)
+    function renderMatriks(box, list) {
+      var rows = {};
+      list.forEach(function (a) {
+        var r = rows[a.email] || (rows[a.email] = { email: a.email, nama: a.nama, divisi: a.divisi, byDay: {}, total: 0 });
+        (r.byDay[a.tanggal] = r.byDay[a.tanggal] || []).push(a);
+        r.total++;
+      });
+      var arr = Object.keys(rows).map(function (e) { return rows[e]; })
+        .sort(function (x, y) { return x.nama.localeCompare(y.nama); });
+
+      var card = el('div', 'card');
+      if (!arr.length) {
+        card.appendChild(el('div', 'empty', 'Tidak ada agenda pada bulan ini.'));
+        box.appendChild(card);
+        return;
+      }
+      var n = daysIn(S.month);
+      var wrap = el('div', 'mx-wrap');
+      var tbl = el('table', 'mx');
+      var thead = el('thead'), hr = el('tr');
+      hr.appendChild(el('th', 'nm', 'Nama'));
+      for (var d = 1; d <= n; d++) {
+        var ds = dayStr(S.month, d);
+        var th = el('th', (isLibur(ds) ? 'off' : '') + (ds === S.today ? ' today' : ''));
+        th.appendChild(el('div', null, String(d)));
+        th.appendChild(el('div', 'wd', HARI3[new Date(ds + 'T00:00:00').getDay()]));
+        hr.appendChild(th);
+      }
+      hr.appendChild(el('th', null, 'Total'));
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+
+      var tbody = el('tbody');
+      arr.forEach(function (r) {
+        var tr = el('tr');
+        var nm = el('td', 'nm', r.nama);
+        nm.title = r.divisi;
+        tr.appendChild(nm);
+        for (let d2 = 1; d2 <= n; d2++) {
+          const ds2 = dayStr(S.month, d2);
+          const items = r.byDay[ds2];
+          const td = el('td', (isLibur(ds2) ? 'off' : '') + (ds2 === S.today ? ' today' : '') +
+            (ds2 === S.selDate && r.email === S.selEmail ? ' sel' : ''));
+          if (items) {
+            const pill = el('span', 'pill', String(items.length));
+            pill.style.background = katColor(items[0].kategori);
+            td.appendChild(pill);
+            td.classList.add('has');
+            td.setAttribute('title', items.map(function (a) { return (a.kategori ? '[' + a.kategori + '] ' : '') + a.agenda; }).join('\n'));
+            td.onclick = function () { pilih(ds2, r.email); };
+          }
+          tr.appendChild(td);
+        }
+        tr.appendChild(el('td', null, String(r.total)));
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+      card.appendChild(wrap);
+      box.appendChild(card);
+    }
+
+    // Rincian agenda untuk tanggal (dan karyawan) yang diklik
+    function renderDetail(box, list) {
+      if (!S.selDate || S.selDate.slice(0, 7) !== S.month) return;
+      var items = list.filter(function (a) {
+        return a.tanggal === S.selDate && (!S.selEmail || a.email === S.selEmail);
+      });
+      var card = el('div', 'card');
+      card.id = 'd-detail';
+      var head = el('div', 'head');
+      var title = fmtTanggal(S.selDate);
+      if (S.selEmail && items.length) title += ' — ' + items[0].nama;
+      head.appendChild(el('h2', null, title));
+      var tutup = el('button', 'btn secondary small', 'Tutup');
+      tutup.onclick = function () { S.selDate = ''; S.selEmail = ''; renderDash(); };
+      head.appendChild(tutup);
+      card.appendChild(head);
+      box.appendChild(card);
+      renderGrouped(box, items, 'Tidak ada agenda pada tanggal ini.');
     }
 
     /* ---------- start ---------- */
@@ -508,6 +751,8 @@
         }
 
         $('d-tgl').value = info.today;
+        S.month = info.today.slice(0, 7); S.view = 'harian'; S.selDate = ''; S.selEmail = '';
+        renderLegend();
         resetForm(true);
         return loadMine();
       }).catch(function (e) {
