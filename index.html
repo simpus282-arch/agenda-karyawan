@@ -90,7 +90,6 @@
     <div class="tabs">
       <button class="tab active" id="tab-input" onclick="showTab('input')">Input Agenda</button>
       <button class="tab" id="tab-dash" onclick="showTab('dash')">Dashboard</button>
-      <button class="tab hidden" id="tab-rekap" onclick="showTab('rekap')">Rekap</button>
     </div>
 
     <div id="msg" class="msg"></div>
@@ -171,26 +170,6 @@
       <div id="dash"></div>
     </section>
 
-    <!-- TAB REKAP (admin) -->
-    <section id="view-rekap" class="hidden">
-      <div class="card">
-        <div class="head">
-          <h2>Rekap pengisian agenda</h2>
-          <button class="btn secondary small" onclick="loadRekap()">Muat ulang</button>
-        </div>
-        <label for="rekap-tgl">Tanggal agenda</label>
-        <input type="date" id="rekap-tgl" onchange="loadRekap()">
-        <div class="muted" id="rekap-summary" style="margin-top:10px"></div>
-      </div>
-      <div class="card">
-        <h2>Belum mengisi</h2>
-        <div id="rekap-belum"></div>
-      </div>
-      <div class="card">
-        <h2>Sudah mengisi</h2>
-        <div id="rekap-sudah"></div>
-      </div>
-    </section>
   </main>
 
   <script>
@@ -316,12 +295,11 @@
 
     /* ---------- tab ---------- */
     function showTab(name) {
-      ['input', 'dash', 'rekap'].forEach(function (t) {
+      ['input', 'dash'].forEach(function (t) {
         $('view-' + t).classList.toggle('hidden', t !== name);
         $('tab-' + t).classList.toggle('active', t === name);
       });
       if (name === 'dash') loadDash();
-      if (name === 'rekap') loadRekap();
     }
 
     /* ---------- INPUT ---------- */
@@ -495,36 +473,6 @@
         });
     }
 
-    /* ---------- REKAP (admin) ---------- */
-    function loadRekap() {
-      var tgl = $('rekap-tgl').value || S.defaultDate;
-      $('rekap-tgl').value = tgl;
-      $('rekap-summary').textContent = 'Memuat...';
-      return run('getRekap', tgl).then(function (r) {
-        $('rekap-summary').textContent =
-          fmtTanggal(r.tanggal) + ' — ' + r.sudah.length + ' sudah, ' + r.belum.length +
-          ' belum (terdaftar: ' + r.totalKaryawan + ' karyawan)';
-        renderRekapList('rekap-belum', r.belum, false, 'Semua karyawan sudah mengisi.');
-        renderRekapList('rekap-sudah', r.sudah, true, 'Belum ada yang mengisi.');
-      }).catch(function (e) {
-        $('rekap-summary').textContent = '';
-        notify(errText(e), true);
-      });
-    }
-
-    function renderRekapList(id, list, showCount, emptyText) {
-      var box = $(id);
-      box.innerHTML = '';
-      if (!list.length) { box.appendChild(el('div', 'empty', emptyText)); return; }
-      list.forEach(function (k) {
-        var item = el('div', 'item');
-        item.appendChild(el('div', 'txt', k.nama));
-        item.appendChild(el('span', 'badge', k.divisi));
-        if (showCount) item.appendChild(el('span', 'badge', k.jumlah + ' agenda'));
-        box.appendChild(item);
-      });
-    }
-
     /* ---------- start ---------- */
     function startApp() {
       return run('getInit').then(function (info) {
@@ -539,7 +487,6 @@
         $('app').classList.remove('hidden');
         $('btn-logout').classList.remove('hidden');
         $('who').textContent = info.user.nama + ' · ' + info.user.divisi + (info.isAdmin ? ' · Admin' : '');
-        if (info.isAdmin) $('tab-rekap').classList.remove('hidden');
 
         // Form: tanggal, kategori, nama karyawan
         $('tgl').min = info.minDate; $('tgl').max = info.maxDate;
@@ -561,7 +508,6 @@
         }
 
         $('d-tgl').value = info.today;
-        $('rekap-tgl').value = info.defaultDate;
         resetForm(true);
         return loadMine();
       }).catch(function (e) {
